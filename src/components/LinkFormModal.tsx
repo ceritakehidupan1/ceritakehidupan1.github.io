@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
 import {
   LinkFormPayload,
@@ -15,6 +15,7 @@ interface LinkFormModalProps {
   defaultDomain: string;
   defaultPrefix: string;
   existingSlugs: string[];
+  existingLinks?: ShortLink[];
   onClose: () => void;
   onSubmit: (payload: LinkFormPayload) => Promise<void>;
 }
@@ -36,6 +37,7 @@ export const LinkFormModal: React.FC<LinkFormModalProps> = ({
   defaultDomain,
   defaultPrefix,
   existingSlugs,
+  existingLinks = [],
   onClose,
   onSubmit,
 }) => {
@@ -55,6 +57,21 @@ export const LinkFormModal: React.FC<LinkFormModalProps> = ({
   const [utmContent, setUtmContent] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [selectedPresetId, setSelectedPresetId] = useState('');
+
+  const savedPresets = useMemo(() => {
+    const seen = new Set<string>();
+    const list: ShortLink[] = [];
+    const ownHome = `https://${(defaultDomain || 'ceritakehidupan.web.id').toLowerCase()}`;
+    for (const item of existingLinks) {
+      const normalized = item.destinationUrl.trim().replace(/\/+$/, '').toLowerCase();
+      if (!normalized || normalized === ownHome || seen.has(normalized)) continue;
+      seen.add(normalized);
+      list.push(item);
+      if (list.length >= 40) break;
+    }
+    return list;
+  }, [existingLinks, defaultDomain]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -98,8 +115,28 @@ export const LinkFormModal: React.FC<LinkFormModalProps> = ({
       setUtmCampaign('');
       setUtmContent('');
       setShowUtm(false);
+      setSelectedPresetId('');
     }
   }, [isOpen, editingLink, defaultDomain, defaultPrefix]);
+
+  const handleSelectPreset = (presetId: string) => {
+    setSelectedPresetId(presetId);
+    const chosen = savedPresets.find((p) => p.id === presetId);
+    if (!chosen) return;
+    setTitle(chosen.title);
+    setDestinationUrl(chosen.destinationUrl);
+    setCategory(chosen.category || 'Artikel');
+    setRedirectCode(chosen.redirectCode === 301 ? 301 : 302);
+    setPrefix(chosen.prefix || '');
+    setUseMp4Suffix(chosen.slug.toLowerCase().endsWith('.mp4'));
+    setUtmSource(chosen.utmSource || '');
+    setUtmMedium(chosen.utmMedium || '');
+    setUtmCampaign(chosen.utmCampaign || '');
+    setUtmContent(chosen.utmContent || '');
+    setShowUtm(
+      Boolean(chosen.utmSource || chosen.utmMedium || chosen.utmCampaign || chosen.utmContent)
+    );
+  };
 
   if (!isOpen) return null;
 
@@ -227,6 +264,27 @@ export const LinkFormModal: React.FC<LinkFormModalProps> = ({
               {previewShortUrl}
             </p>
           </div>
+
+          {!editingLink && savedPresets.length > 0 && (
+            <div>
+              <label htmlFor="link-preset" className="block text-sm font-medium text-slate-700 mb-1.5">
+                Gunakan URL yang Pernah Dibuat (Opsional)
+              </label>
+              <select
+                id="link-preset"
+                value={selectedPresetId}
+                onChange={(e) => handleSelectPreset(e.target.value)}
+                className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+              >
+                <option value="">-- Pilih URL sebelumnya untuk buat slug baru --</option>
+                {savedPresets.map((preset) => (
+                  <option key={preset.id} value={preset.id}>
+                    {preset.title} — {preset.destinationUrl}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
