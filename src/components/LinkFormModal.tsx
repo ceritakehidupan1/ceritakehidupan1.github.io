@@ -146,8 +146,12 @@ export const LinkFormModal: React.FC<LinkFormModalProps> = ({
       setErrorMsg('URL tujuan wajib diawali https:// atau http:// dan valid.');
       return;
     }
-    if (trimmedDest.replace(/\/+$/, '').toLowerCase() === previewShortUrl.toLowerCase()) {
-      setErrorMsg('URL tujuan tidak boleh sama dengan short link itu sendiri.');
+    const normalizedDest = trimmedDest.replace(/\/+$/, '').toLowerCase();
+    const ownHomepage = `https://${cleanDomain}`.toLowerCase();
+    if (normalizedDest === previewShortUrl.toLowerCase() || normalizedDest === ownHomepage) {
+      setErrorMsg(
+        `URL tujuan tidak boleh mengarah ke beranda ${cleanDomain} atau short link itu sendiri. Masukkan URL tujuan sebenarnya (misal: https://s.shopee.co.id/...).`
+      );
       return;
     }
 
@@ -354,8 +358,8 @@ export const LinkFormModal: React.FC<LinkFormModalProps> = ({
                   onChange={(e) => setRedirectCode(Number(e.target.value) === 301 ? 301 : 302)}
                   className="w-full px-3 py-2.5 font-mono text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
                 >
-                  <option value={302}>302 (Dinamis)</option>
-                  <option value={301}>301 (Permanen)</option>
+                  <option value={302}>302 (Dinamis - Disarankan)</option>
+                  <option value={301}>301 (Permanen - Di-cache Browser)</option>
                 </select>
               </div>
 
