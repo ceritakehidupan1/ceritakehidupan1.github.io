@@ -18,6 +18,7 @@ import {
   BarChart3,
   Check,
   Copy,
+  CopyPlus,
   ExternalLink,
   GitBranch,
   Link2,
@@ -71,6 +72,23 @@ function generateReverseTimeId(prefix = ''): string {
   return prefix ? `${prefix}_${rev}_${rand}` : `${rev}_${rand}`;
 }
 
+function generateUniqueSlug(existingSlugs: string[], withMp4 = false): string {
+  const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const taken = new Set(existingSlugs.map((s) => s.toLowerCase()));
+  for (let attempt = 0; attempt < 25; attempt += 1) {
+    let base = '';
+    for (let i = 0; i < 6; i += 1) {
+      base += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    const candidate = withMp4 ? `${base}.mp4` : base;
+    if (!taken.has(candidate.toLowerCase())) {
+      return candidate;
+    }
+  }
+  const fallback = `${Date.now().toString(36).slice(-6)}`;
+  return withMp4 ? `${fallback}.mp4` : fallback;
+}
+
 function detectClientDeviceInfo(): {
   device: DeviceType;
   browser: string;
@@ -117,6 +135,7 @@ function WorkspaceApp() {
   const [editingLink, setEditingLink] = useState<ShortLink | null>(null);
   const [qrLink, setQrLink] = useState<ShortLink | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
   const [seedingSample, setSeedingSample] = useState(false);
@@ -592,6 +611,86 @@ function WorkspaceApp() {
       );
     }
     setTimeout(() => setBannerMessage(null), 4000);
+  };
+
+  const handleCreateNewSlugForLink = async (source: ShortLink) => {
+    if (!user || duplicatingId) return;
+    setDuplicatingId(source.id);
+    try {
+      const uid = user.uid;
+      const newId = generateReverseTimeId('lnk');
+      const preserveMp4 = source.slug.toLowerCase().endsWith('.mp4');
+      const newSlug = generateUniqueSlug(
+        links.map((l) => l.slug),
+        preserveMp4
+      );
+      const slugLower = newSlug.toLowerCase();
+      const cleanPrefix = normalizePrefix(source.prefix || '');
+      const newDocData = {
+        ownerId: uid,
+        slug: newSlug,
+        prefix: cleanPrefix,
+        domain: source.domain,
+        destinationUrl: source.destinationUrl,
+        title: (source.title || 'Tautan').slice(0, SCHEMA_LIMITS.titleMaxLength),
+        category: (source.category || 'Umum').slice(0, SCHEMA_LIMITS.categoryMaxLength),
+        status: 'active' as const,
+        redirectCode: source.redirectCode === 301 ? (301 as const) : (302 as const),
+        utmSource: source.utmSource || '',
+        utmMedium: source.utmMedium || '',
+        utmCampaign: source.utmCampaign || '',
+        utmContent: source.utmContent || '',
+        clickCount: 0,
+        syncedToGitlab: false,
+      };
+
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'links', newId), {
+        ...newDocData,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      batch.set(doc(db, 'publicRedirects', slugLower), {
+        slug: slugLower,
+        prefix: cleanPrefix,
+        destinationUrl: newDocData.destinationUrl,
+        redirectCode: newDocData.redirectCode,
+        status: 'active',
+        utmSource: newDocData.utmSource,
+        utmMedium: newDocData.utmMedium,
+        utmCampaign: newDocData.utmCampaign,
+        utmContent: newDocData.utmContent,
+        updatedAt: serverTimestamp(),
+      });
+
+      try {
+        await batch.commit();
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, `links/${newId}`);
+      }
+
+      const createdLink: ShortLink = {
+        id: newId,
+        ...newDocData,
+      };
+      const updatedList = [createdLink, ...links];
+      setLinks(updatedList);
+      await syncPublicLinksToServer(uid, updatedList);
+
+      const newShortUrl = buildShortUrl(createdLink.domain, createdLink.prefix, createdLink.slug);
+      try {
+        await navigator.clipboard.writeText(newShortUrl);
+        setCopiedId(newId);
+        setTimeout(() => setCopiedId(null), 2200);
+      } catch {
+        // Clipboard permission optional
+      }
+
+      setBannerMessage(`Slug baru ${newShortUrl} berhasil dibuat dan disalin.`);
+      setTimeout(() => setBannerMessage(null), 4500);
+    } finally {
+      setDuplicatingId(null);
+    }
   };
 
   const handleToggleStatus = async (link: ShortLink) => {
@@ -1346,6 +1445,16 @@ function WorkspaceApp() {
                                     </a>
                                     <button
                                       type="button"
+                                      onClick={() => void handleCreateNewSlugForLink(link)}
+                                      disabled={duplicatingId === link.id}
+                                      title="Buat slug baru untuk URL tujuan ini (1 klik)"
+                                      aria-label="Buat slug baru untuk URL tujuan ini"
+                                      className="p-2 text-slate-500 hover:text-blue-700 rounded-lg hover:bg-blue-50 transition-colors cursor-pointer disabled:opacity-50"
+                                    >
+                                      <CopyPlus className="w-4 h-4" />
+                                    </button>
+                                    <button
+                                      type="button"
                                       onClick={() => setQrLink(link)}
                                       title="QR Code"
                                       aria-label="QR Code"
@@ -1431,6 +1540,7 @@ function WorkspaceApp() {
         defaultDomain={profile?.domain || 'ceritakehidupan.web.id'}
         defaultPrefix={profile?.defaultPrefix ?? ''}
         existingSlugs={links.map((l) => l.slug)}
+        existingLinks={links}
         onClose={() => {
           setFormModalOpen(false);
           setEditingLink(null);
