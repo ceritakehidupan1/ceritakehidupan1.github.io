@@ -42,6 +42,18 @@ function buildTargetUrl(fields) {
   }
 }
 
+function redirectNoCache(targetUrl, statusCode = 302) {
+  return new Response(null, {
+    status: statusCode,
+    headers: {
+      Location: targetUrl,
+      'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+      Pragma: 'no-cache',
+      Expires: '0',
+    },
+  });
+}
+
 export async function onRequestGet(context) {
   const { request, env } = context;
   const url = new URL(request.url);
@@ -63,12 +75,12 @@ export async function onRequestGet(context) {
 
   const segments = pathname.split('/').filter(Boolean);
   if (segments.length === 0 || segments.length > 2) {
-    return Response.redirect(ADSTERRA_FALLBACK_URL, 302);
+    return redirectNoCache(ADSTERRA_FALLBACK_URL, 302);
   }
 
   const candidateSlug = segments[segments.length - 1].toLowerCase();
   if (candidateSlug.length > 80 || !/^[a-zA-Z0-9_-]+(\.mp4)?$/.test(candidateSlug)) {
-    return Response.redirect(ADSTERRA_FALLBACK_URL, 302);
+    return redirectNoCache(ADSTERRA_FALLBACK_URL, 302);
   }
 
   const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/${FIRESTORE_DATABASE_ID}/documents/publicRedirects/${encodeURIComponent(candidateSlug)}`;
@@ -76,9 +88,10 @@ export async function onRequestGet(context) {
   try {
     const fsRes = await fetch(firestoreUrl, {
       headers: { Accept: 'application/json' },
+      cf: { cacheTtl: 0, cacheEverything: false },
     });
     if (fsRes.status === 404) {
-      return Response.redirect(ADSTERRA_FALLBACK_URL, 302);
+      return redirectNoCache(ADSTERRA_FALLBACK_URL, 302);
     }
     if (!fsRes.ok) {
       return context.next();
@@ -87,7 +100,7 @@ export async function onRequestGet(context) {
     const docData = await fsRes.json();
     const fields = docData && docData.fields ? docData.fields : null;
     if (!fields) {
-      return Response.redirect(ADSTERRA_FALLBACK_URL, 302);
+      return redirectNoCache(ADSTERRA_FALLBACK_URL, 302);
     }
 
     const status = readStringField(fields, 'status');
@@ -96,12 +109,12 @@ export async function onRequestGet(context) {
     const prefixMatches = requestPrefix === '' || storedPrefix === requestPrefix;
 
     if (status !== 'active' || !prefixMatches) {
-      return Response.redirect(ADSTERRA_FALLBACK_URL, 302);
+      return redirectNoCache(ADSTERRA_FALLBACK_URL, 302);
     }
 
     const targetUrl = buildTargetUrl(fields);
     if (!targetUrl) {
-      return Response.redirect(ADSTERRA_FALLBACK_URL, 302);
+      return redirectNoCache(ADSTERRA_FALLBACK_URL, 302);
     }
 
     const redirectCode = readIntField(fields, 'redirectCode', 302) === 301 ? 301 : 302;
@@ -122,7 +135,7 @@ export async function onRequestGet(context) {
       );
     }
 
-    return Response.redirect(targetUrl, redirectCode);
+    return redirectNoCache(targetUrl, redirectCode);
   } catch {
     return context.next();
   }
