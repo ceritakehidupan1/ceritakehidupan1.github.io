@@ -89,7 +89,7 @@ export const LinkFormModal: React.FC<LinkFormModalProps> = ({
       setUseMp4Suffix(false);
       setPrefix(defaultPrefix);
       setDomain(defaultDomain);
-      setDestinationUrl('https://ceritakehidupan.web.id/');
+      setDestinationUrl('');
       setCategory('Artikel');
       setStatus('active');
       setRedirectCode(302);
@@ -144,6 +144,10 @@ export const LinkFormModal: React.FC<LinkFormModalProps> = ({
       trimmedDest.length > SCHEMA_LIMITS.destinationUrlMaxLength
     ) {
       setErrorMsg('URL tujuan wajib diawali https:// atau http:// dan valid.');
+      return;
+    }
+    if (trimmedDest.replace(/\/+$/, '').toLowerCase() === previewShortUrl.toLowerCase()) {
+      setErrorMsg('URL tujuan tidak boleh sama dengan short link itu sendiri.');
       return;
     }
 
@@ -247,7 +251,7 @@ export const LinkFormModal: React.FC<LinkFormModalProps> = ({
                 value={destinationUrl}
                 onChange={(e) => setDestinationUrl(e.target.value)}
                 maxLength={SCHEMA_LIMITS.destinationUrlMaxLength}
-                placeholder="https://ceritakehidupan.web.id/..."
+                placeholder="https://s.shopee.co.id/... atau https://tujuan-anda.com/..."
                 className="w-full px-3.5 py-2.5 font-mono text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
                 required
               />
