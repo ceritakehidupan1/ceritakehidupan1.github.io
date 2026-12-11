@@ -1,0 +1,6 @@
+{
+  "name": "CeritaLink — Short Link & Analitik ceritakehidupan.web.id",
+  "description": "Platform manajemen short link profesional untuk domain ceritakehidupan.web.id dengan integrasi GitLab, Cloudflare Pages/Workers, QR Code, dan analitik klik real-time.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

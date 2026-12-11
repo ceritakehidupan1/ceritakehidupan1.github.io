@@ -1,0 +1,287 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'irhamnury@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.size() >= 1 && slug.size() <= 80 && slug.matches('^[a-zA-Z0-9_\\-]+(\\.mp4)?$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(ownerId) {
+      return isVerifiedUser() && request.auth.uid == ownerId;
+    }
+
+    // Entity validators
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'email', 'domain', 'defaultPrefix',
+        'gitlabHost', 'gitlabProjectId', 'gitlabBranch',
+        'redirectsFilePath', 'workerFilePath', 'cloudflareMode',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'displayName', 'email', 'domain', 'defaultPrefix',
+        'gitlabHost', 'gitlabProjectId', 'gitlabBranch',
+        'redirectsFilePath', 'workerFilePath', 'cloudflareMode',
+        'createdAt', 'updatedAt'
+      ])
+      && data.uid is string && data.uid == request.auth.uid && isValidId(data.uid)
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+      && data.domain is string && data.domain.size() >= 3 && data.domain.size() <= 120
+      && data.domain.matches('^[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$')
+      && data.defaultPrefix is string && data.defaultPrefix.size() <= 32
+      && data.defaultPrefix.matches('^[a-zA-Z0-9_/-]*$')
+      && data.gitlabHost is string && data.gitlabHost.size() >= 8 && data.gitlabHost.size() <= 180
+      && data.gitlabHost.matches('^https://[a-zA-Z0-9.-]+$')
+      && data.gitlabProjectId is string && data.gitlabProjectId.size() <= 120
+      && data.gitlabBranch is string && data.gitlabBranch.size() >= 1 && data.gitlabBranch.size() <= 64
+      && data.redirectsFilePath is string && data.redirectsFilePath.size() >= 1 && data.redirectsFilePath.size() <= 160
+      && data.workerFilePath is string && data.workerFilePath.size() >= 1 && data.workerFilePath.size() <= 160
+      && data.cloudflareMode in ['pages-redirects', 'pages-functions', 'worker']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidShortLink(data) {
+      return data.keys().hasAll([
+        'ownerId', 'slug', 'prefix', 'domain', 'destinationUrl',
+        'title', 'category', 'status', 'redirectCode',
+        'utmSource', 'utmMedium', 'utmCampaign', 'utmContent',
+        'clickCount', 'syncedToGitlab', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'slug', 'prefix', 'domain', 'destinationUrl',
+        'title', 'category', 'status', 'redirectCode',
+        'utmSource', 'utmMedium', 'utmCampaign', 'utmContent',
+        'clickCount', 'syncedToGitlab', 'lastClickedAt', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+      && isValidSlug(data.slug)
+      && data.prefix is string && data.prefix.size() <= 32
+      && data.prefix.matches('^[a-zA-Z0-9_/-]*$')
+      && data.domain is string && data.domain.size() >= 3 && data.domain.size() <= 120
+      && data.domain.matches('^[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$')
+      && data.destinationUrl is string && data.destinationUrl.size() >= 8 && data.destinationUrl.size() <= 2048
+      && data.destinationUrl.matches('^https?://.+')
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+      && data.category is string && data.category.size() <= 48
+      && data.status in ['active', 'paused']
+      && data.redirectCode in [301, 302]
+      && data.utmSource is string && data.utmSource.size() <= 100
+      && data.utmMedium is string && data.utmMedium.size() <= 100
+      && data.utmCampaign is string && data.utmCampaign.size() <= 100
+      && data.utmContent is string && data.utmContent.size() <= 100
+      && data.clickCount is int && data.clickCount >= 0 && data.clickCount <= 100000000
+      && data.syncedToGitlab is bool
+      && (!('lastClickedAt' in data) || data.lastClickedAt is timestamp)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidClickEvent(data) {
+      return data.keys().hasAll([
+        'linkId', 'ownerId', 'slug', 'referrer', 'device',
+        'browser', 'os', 'country', 'sourceType', 'occurredAtIso', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'linkId', 'ownerId', 'slug', 'referrer', 'device',
+        'browser', 'os', 'country', 'sourceType', 'occurredAtIso', 'createdAt'
+      ])
+      && data.linkId is string && isValidId(data.linkId)
+      && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+      && isValidSlug(data.slug)
+      && data.referrer is string && data.referrer.size() <= 200
+      && data.device in ['Desktop', 'Mobile', 'Tablet']
+      && data.browser is string && data.browser.size() <= 48
+      && data.os is string && data.os.size() <= 48
+      && data.country is string && data.country.size() <= 64
+      && data.sourceType in ['redirect', 'qr', 'cloudflare', 'test']
+      && data.occurredAtIso is string && data.occurredAtIso.size() >= 10 && data.occurredAtIso.size() <= 40
+      && data.createdAt is timestamp;
+    }
+
+    function isValidSyncLog(data) {
+      return data.keys().hasAll([
+        'ownerId', 'provider', 'branch', 'commitSha',
+        'commitMessage', 'linkCount', 'status', 'targetFiles', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'provider', 'branch', 'commitSha',
+        'commitMessage', 'linkCount', 'status', 'targetFiles', 'createdAt'
+      ])
+      && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+      && data.provider in ['gitlab-api', 'cloudflare-export']
+      && data.branch is string && data.branch.size() >= 1 && data.branch.size() <= 64
+      && data.commitSha is string && data.commitSha.size() <= 64
+      && data.commitMessage is string && data.commitMessage.size() >= 1 && data.commitMessage.size() <= 240
+      && data.linkCount is int && data.linkCount >= 0 && data.linkCount <= 100000
+      && data.status in ['success', 'exported']
+      && data.targetFiles is string && data.targetFiles.size() >= 1 && data.targetFiles.size() <= 200
+      && data.createdAt is timestamp;
+    }
+
+    function isValidPublicRedirect(data, slug) {
+      return data.keys().hasAll([
+        'slug', 'prefix', 'destinationUrl', 'redirectCode', 'status',
+        'utmSource', 'utmMedium', 'utmCampaign', 'utmContent', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'slug', 'prefix', 'destinationUrl', 'redirectCode', 'status',
+        'utmSource', 'utmMedium', 'utmCampaign', 'utmContent', 'updatedAt'
+      ])
+      && isValidSlug(data.slug) && data.slug == slug
+      && data.prefix is string && data.prefix.size() <= 32
+      && data.prefix.matches('^[a-zA-Z0-9_/-]*$')
+      && data.destinationUrl is string && data.destinationUrl.size() >= 8 && data.destinationUrl.size() <= 2048
+      && data.destinationUrl.matches('^https?://.+')
+      && data.redirectCode in [301, 302]
+      && data.status in ['active', 'paused']
+      && data.utmSource is string && data.utmSource.size() <= 100
+      && data.utmMedium is string && data.utmMedium.size() <= 100
+      && data.utmCampaign is string && data.utmCampaign.size() <= 100
+      && data.utmContent is string && data.utmContent.size() <= 100
+      && data.updatedAt is timestamp;
+    }
+
+    // Users collection (PII isolated to owner only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'domain', 'defaultPrefix',
+          'gitlabHost', 'gitlabProjectId', 'gitlabBranch',
+          'redirectsFilePath', 'workerFilePath', 'cloudflareMode', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Short links collection
+    match /links/{linkId} {
+      allow get: if isValidId(linkId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(linkId)
+        && isVerifiedUser()
+        && isValidShortLink(incoming())
+        && incoming().clickCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(linkId)
+        && isOwner(existing().ownerId)
+        && isValidShortLink(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Edit link metadata or status
+          (
+            incoming().clickCount == existing().clickCount
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'slug', 'prefix', 'domain', 'destinationUrl', 'title', 'category',
+              'status', 'redirectCode', 'utmSource', 'utmMedium', 'utmCampaign',
+              'utmContent', 'syncedToGitlab', 'updatedAt'
+            ])
+          )
+          ||
+          // Action: Record click increment (single or batched flush)
+          (
+            incoming().clickCount > existing().clickCount
+            && incoming().clickCount <= existing().clickCount + 100
+            && incoming().lastClickedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'clickCount', 'lastClickedAt', 'updatedAt'
+            ])
+          )
+          ||
+          // Action: Mark synced to GitLab
+          (
+            incoming().syncedToGitlab == true
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'syncedToGitlab', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(linkId) && isOwner(existing().ownerId);
+    }
+
+    // Click telemetry events (Master Gate verifies parent link ownership & atomic update)
+    match /clickEvents/{clickId} {
+      allow get: if isValidId(clickId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(clickId)
+        && isVerifiedUser()
+        && isValidClickEvent(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/links/$(incoming().linkId))
+        && get(/databases/$(database)/documents/links/$(incoming().linkId)).data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/links/$(incoming().linkId)).data.updatedAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(clickId) && isOwner(existing().ownerId);
+    }
+
+    // GitLab / Cloudflare sync audit logs
+    match /syncLogs/{logId} {
+      allow get: if isValidId(logId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(logId)
+        && isVerifiedUser()
+        && isValidSyncLog(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(logId) && isOwner(existing().ownerId);
+    }
+
+    // Non-PII public single-document lookup for edge/SPA redirects (no list allowed)
+    match /publicRedirects/{slug} {
+      allow get: if isValidSlug(slug);
+      allow list: if false;
+      allow create: if isValidSlug(slug)
+        && isVerifiedUser()
+        && isValidPublicRedirect(incoming(), slug)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidSlug(slug)
+        && isVerifiedUser()
+        && isValidPublicRedirect(incoming(), slug)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidSlug(slug) && isVerifiedUser();
+    }
+  }
+}

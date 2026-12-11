@@ -1,0 +1,401 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated workspace owner profile and non-secret domain/GitLab/Cloudflare configuration.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 180
+        },
+        "domain": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "pattern": "^[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$"
+        },
+        "defaultPrefix": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_/-]*$"
+        },
+        "gitlabHost": {
+          "type": "string",
+          "maxLength": 180,
+          "pattern": "^https://[a-zA-Z0-9.-]+$"
+        },
+        "gitlabProjectId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "gitlabBranch": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "redirectsFilePath": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "workerFilePath": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "cloudflareMode": {
+          "type": "string",
+          "enum": ["pages-redirects", "pages-functions", "worker"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "domain",
+        "defaultPrefix",
+        "gitlabHost",
+        "gitlabProjectId",
+        "gitlabBranch",
+        "redirectsFilePath",
+        "workerFilePath",
+        "cloudflareMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ShortLink": {
+      "title": "ShortLink",
+      "description": "A branded short link under ceritakehidupan.web.id with UTM parameters and click counters.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+(\\.mp4)?$"
+        },
+        "prefix": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_/-]*$"
+        },
+        "domain": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "pattern": "^[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$"
+        },
+        "destinationUrl": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 2048,
+          "pattern": "^https?://.+"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "paused"]
+        },
+        "redirectCode": {
+          "type": "number"
+        },
+        "utmSource": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "utmMedium": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "utmCampaign": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "utmContent": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "clickCount": {
+          "type": "number"
+        },
+        "syncedToGitlab": {
+          "type": "boolean"
+        },
+        "lastClickedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "slug",
+        "prefix",
+        "domain",
+        "destinationUrl",
+        "title",
+        "category",
+        "status",
+        "redirectCode",
+        "utmSource",
+        "utmMedium",
+        "utmCampaign",
+        "utmContent",
+        "clickCount",
+        "syncedToGitlab",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClickEvent": {
+      "title": "ClickEvent",
+      "description": "Individual click telemetry event attached to a short link.",
+      "type": "object",
+      "properties": {
+        "linkId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+(\\.mp4)?$"
+        },
+        "referrer": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "device": {
+          "type": "string",
+          "enum": ["Desktop", "Mobile", "Tablet"]
+        },
+        "browser": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "os": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "country": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["redirect", "qr", "cloudflare", "test"]
+        },
+        "occurredAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "linkId",
+        "ownerId",
+        "slug",
+        "referrer",
+        "device",
+        "browser",
+        "os",
+        "country",
+        "sourceType",
+        "occurredAtIso",
+        "createdAt"
+      ]
+    },
+    "SyncLog": {
+      "title": "SyncLog",
+      "description": "Audit record of GitLab commits or Cloudflare bundle exports.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["gitlab-api", "cloudflare-export"]
+        },
+        "branch": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "commitSha": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "commitMessage": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "linkCount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["success", "exported"]
+        },
+        "targetFiles": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "provider",
+        "branch",
+        "commitSha",
+        "commitMessage",
+        "linkCount",
+        "status",
+        "targetFiles",
+        "createdAt"
+      ]
+    },
+    "PublicRedirect": {
+      "title": "PublicRedirect",
+      "description": "Non-PII public lookup record keyed by lowercase slug for edge and SPA redirects.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+(\\.mp4)?$"
+        },
+        "prefix": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_/-]*$"
+        },
+        "destinationUrl": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 2048,
+          "pattern": "^https?://.+"
+        },
+        "redirectCode": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "paused"]
+        },
+        "utmSource": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "utmMedium": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "utmCampaign": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "utmContent": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "slug",
+        "prefix",
+        "destinationUrl",
+        "redirectCode",
+        "status",
+        "utmSource",
+        "utmMedium",
+        "utmCampaign",
+        "utmContent",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user workspace configuration and PII profile."
+    },
+    "/links/{linkId}": {
+      "schema": { "$ref": "#/entities/ShortLink" },
+      "description": "Owner-scoped short link records for ceritakehidupan.web.id."
+    },
+    "/clickEvents/{clickId}": {
+      "schema": { "$ref": "#/entities/ClickEvent" },
+      "description": "Click telemetry events linked to a parent short link."
+    },
+    "/syncLogs/{logId}": {
+      "schema": { "$ref": "#/entities/SyncLog" },
+      "description": "Owner-scoped GitLab and Cloudflare deployment history."
+    },
+    "/publicRedirects/{slug}": {
+      "schema": { "$ref": "#/entities/PublicRedirect" },
+      "description": "Non-PII public single-document lookup table for short link redirection."
+    }
+  }
+}
