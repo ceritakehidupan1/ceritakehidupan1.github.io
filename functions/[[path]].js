@@ -54,6 +54,53 @@ function redirectNoCache(targetUrl, statusCode = 302) {
   });
 }
 
+const EDGE_CACHE_TTL_SECONDS = 60;
+
+async function fetchPublicRedirectDoc(firestoreUrl, context) {
+  const cache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
+  const cacheKey = new Request(firestoreUrl, { method: 'GET' });
+
+  if (cache) {
+    try {
+      const cached = await cache.match(cacheKey);
+      if (cached) {
+        return cached;
+      }
+    } catch {
+      // Abaikan error cache dan lanjut fetch langsung
+    }
+  }
+
+  const fsRes = await fetch(firestoreUrl, {
+    headers: { Accept: 'application/json' },
+    cf: {
+      cacheTtlByStatus: {
+        '200-299': EDGE_CACHE_TTL_SECONDS,
+        '404': EDGE_CACHE_TTL_SECONDS,
+        '429-599': 0,
+      },
+    },
+  });
+
+  if (cache && (fsRes.status === 200 || fsRes.status === 404)) {
+    try {
+      const bodyText = await fsRes.clone().text();
+      const cacheableRes = new Response(bodyText, {
+        status: fsRes.status,
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': `public, max-age=${EDGE_CACHE_TTL_SECONDS}`,
+        },
+      });
+      context.waitUntil(cache.put(cacheKey, cacheableRes).catch(() => {}));
+    } catch {
+      // Abaikan jika penyimpanan cache gagal
+    }
+  }
+
+  return fsRes;
+}
+
 export async function onRequestGet(context) {
   const { request, env } = context;
   const url = new URL(request.url);
@@ -86,10 +133,7 @@ export async function onRequestGet(context) {
   const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/${FIRESTORE_DATABASE_ID}/documents/publicRedirects/${encodeURIComponent(candidateSlug)}`;
 
   try {
-    const fsRes = await fetch(firestoreUrl, {
-      headers: { Accept: 'application/json' },
-      cf: { cacheTtl: 0, cacheEverything: false },
-    });
+    const fsRes = await fetchPublicRedirectDoc(firestoreUrl, context);
     if (fsRes.status === 404) {
       return redirectNoCache(ADSTERRA_FALLBACK_URL, 302);
     }
