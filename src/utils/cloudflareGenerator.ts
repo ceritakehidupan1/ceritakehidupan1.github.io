@@ -107,6 +107,18 @@ function detectDevice(ua) {
   return 'Desktop';
 }
 
+function redirectNoCache(targetUrl, statusCode = 302) {
+  return new Response(null, {
+    status: statusCode,
+    headers: {
+      Location: targetUrl,
+      'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+      Pragma: 'no-cache',
+      Expires: '0',
+    },
+  });
+}
+
 export async function onRequestGet(context) {
   const { request, env } = context;
   const url = new URL(request.url);
@@ -128,7 +140,7 @@ export async function onRequestGet(context) {
   const match = SHORT_LINKS[pathKey];
 
   if (!match) {
-    return Response.redirect(ADSTERRA_FALLBACK_URL, 302);
+    return redirectNoCache(ADSTERRA_FALLBACK_URL, 302);
   }
 
   const webhookBase = env?.CERITALINK_WEBHOOK_BASE || ANALYTICS_WEBHOOK_BASE;
@@ -151,7 +163,7 @@ export async function onRequestGet(context) {
     );
   }
 
-  return Response.redirect(match.url, match.code || 302);
+  return redirectNoCache(match.url, match.code || 302);
 }
 `;
 }
@@ -210,7 +222,13 @@ export default {
     const match = SHORT_LINKS[pathKey];
 
     if (!match) {
-      return Response.redirect(ADSTERRA_FALLBACK_URL, 302);
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: ADSTERRA_FALLBACK_URL,
+          'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+        },
+      });
     }
 
     const webhookBase = env?.CERITALINK_WEBHOOK_BASE || ANALYTICS_WEBHOOK_BASE;
@@ -230,7 +248,13 @@ export default {
       );
     }
 
-    return Response.redirect(match.url, match.code || 302);
+    return new Response(null, {
+      status: match.code || 302,
+      headers: {
+        Location: match.url,
+        'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+      },
+    });
   },
 };
 `;
