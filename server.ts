@@ -416,6 +416,7 @@ async function startServer() {
     });
 
     const destination = buildDestinationWithUtm(entry);
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     res.redirect(entry.redirectCode, destination);
   };
 
