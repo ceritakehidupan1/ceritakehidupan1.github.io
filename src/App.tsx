@@ -1281,6 +1281,12 @@ function WorkspaceApp() {
                                 <p className="font-mono text-xs text-slate-600 truncate" title={link.destinationUrl}>
                                   {link.destinationUrl}
                                 </p>
+                                {link.destinationUrl.replace(/\/+$/, '').toLowerCase() ===
+                                  `https://${link.domain}`.toLowerCase() && (
+                                  <p className="text-[11px] font-medium text-amber-700 mt-0.5">
+                                    Tujuan masih ke beranda sendiri — klik Edit untuk mengganti URL tujuan.
+                                  </p>
+                                )}
                                 {(link.utmSource || link.utmCampaign) && (
                                   <p className="font-mono text-[11px] text-slate-400 truncate mt-0.5">
                                     {[
