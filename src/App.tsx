@@ -618,6 +618,70 @@ function WorkspaceApp() {
     setTimeout(() => setBannerMessage(null), 4000);
   };
 
+  const handleSaveLinksBatch = async (payloads: LinkFormPayload[]): Promise<ShortLink[]> => {
+    if (!user || payloads.length === 0) return [];
+    const uid = user.uid;
+    const baseStamp = String(9999999999999 - Date.now()).padStart(13, '0');
+    const createdLinks: ShortLink[] = [];
+
+    const CHUNK_SIZE = 50;
+    for (let offset = 0; offset < payloads.length; offset += CHUNK_SIZE) {
+      const slice = payloads.slice(offset, offset + CHUNK_SIZE);
+      const batch = writeBatch(db);
+
+      slice.forEach((payload, idx) => {
+        const globalIdx = offset + idx;
+        const rand = Math.random().toString(36).slice(2, 7);
+        const newId = `lnk_${baseStamp}_${rand}_${globalIdx}`;
+        const slugLower = payload.slug.toLowerCase();
+        const cleanPrefix = normalizePrefix(payload.prefix);
+        const newDocData = {
+          ownerId: uid,
+          ...payload,
+          prefix: cleanPrefix,
+          clickCount: 0,
+          syncedToGitlab: false,
+        };
+
+        batch.set(doc(db, 'links', newId), {
+          ...newDocData,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        batch.set(doc(db, 'publicRedirects', slugLower), {
+          slug: slugLower,
+          prefix: cleanPrefix,
+          destinationUrl: payload.destinationUrl,
+          redirectCode: payload.redirectCode,
+          status: payload.status,
+          utmSource: payload.utmSource,
+          utmMedium: payload.utmMedium,
+          utmCampaign: payload.utmCampaign,
+          utmContent: payload.utmContent,
+          updatedAt: serverTimestamp(),
+        });
+
+        createdLinks.push({
+          id: newId,
+          ...newDocData,
+        });
+      });
+
+      try {
+        await batch.commit();
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, 'links');
+      }
+    }
+
+    const updatedList = [...createdLinks, ...links];
+    setLinks(updatedList);
+    await syncPublicLinksToServer(uid, updatedList);
+    setBannerMessage(`${createdLinks.length} short link berhasil dibuat secara bersamaan.`);
+    setTimeout(() => setBannerMessage(null), 4500);
+    return createdLinks;
+  };
+
   const handleCreateNewSlugForLink = async (source: ShortLink, forceMp4?: boolean) => {
     if (!user || duplicatingId) return;
     setDuplicatingId(source.id);
@@ -1879,6 +1943,7 @@ function WorkspaceApp() {
           setEditingLink(null);
         }}
         onSubmit={handleSaveLink}
+        onSubmitBatch={handleSaveLinksBatch}
       />
 
       <QrCodeModal link={qrLink} onClose={() => setQrLink(null)} />
